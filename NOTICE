@@ -1,0 +1,11 @@
+great-expectations-typescript
+Copyright 2026 the great-expectations-typescript authors
+
+This independent TypeScript implementation follows the expectation names,
+suite conventions and validation behavior of Great Expectations Core 1.25.0.
+Great Expectations Core is developed by the Great Expectations contributors.
+https://github.com/great-expectations/great_expectations
+Apache License, Version 2.0
+
+Reference fixtures are generated locally with Great Expectations Core from
+small example datasets included in this project.

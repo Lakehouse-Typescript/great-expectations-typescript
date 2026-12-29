@@ -1,0 +1,5 @@
+[
+  { "id": "A101", "region": "EU", "total": 29, "paid": 29 },
+  { "id": "A102", "region": "US", "total": 15, "paid": 10 },
+  { "id": "A103", "region": "EU", "total": 47, "paid": 47 }
+]

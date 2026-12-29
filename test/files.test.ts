@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { field, schema, tableFromArrays, tableToIPC, tableFromIPC } from 'arrow-typescript';
+import { writeParquet } from 'parquet-typescript';
+import { validate, fromArrow, ExpectationSuite } from '../src/index.ts';
+import { readData, readSuite, parseCsv, parseJsonLines } from '../src/node.ts';
+
+const suite = new ExpectationSuite('sales').add('expect_column_values_to_be_unique', {
+  column: 'id',
+});
+test('CSV handles quotes, newlines, identifiers, BOMs and empty tables', () => {
+  const csv = '\uFEFFid,n,ok,note\r\n001,3.5,true,"hello,\r\n""there"""\r\n002,,false,ok';
+  assert.deepEqual(parseCsv(csv, { inferTypes: true }).rows, [
+    { id: '001', n: 3.5, ok: true, note: 'hello,\r\n"there"' },
+    { id: '002', n: null, ok: false, note: 'ok' },
+  ]);
+  assert.deepEqual(parseCsv(csv).rows[1], { id: '002', n: null, ok: 'false', note: 'ok' });
+  assert.deepEqual(parseCsv('id\n9007199254740993', { inferTypes: true }).rows, [
+    { id: '9007199254740993' },
+  ]);
+  assert.deepEqual(parseCsv('id,x\n'), { rows: [], columns: ['id', 'x'] });
+  assert.throws(() => parseCsv('a,a\n1,2'), /distinct/);
+  assert.throws(() => parseCsv('a,b\n1'));
+  assert.throws(() => parseCsv(''));
+});
+test('JSON Lines retains source line numbers in parse errors', () => {
+  assert.deepEqual(parseJsonLines('{"a":1}\r\n\n{"b":2}\n').columns, ['a', 'b']);
+  assert.throws(() => parseJsonLines('{}\n\n{'), /line 3/);
+  assert.throws(() => parseJsonLines('1'), /row 0/);
+});
+test('Arrow IPC table and record batch preserve nulls and 64-bit IDs', () => {
+  const t = tableFromArrays(
+    { id: [1n, 2n, 1n], value: ['tea', null, 'coffee'] },
+    schema([field('id', 'uint64'), field('value', 'utf8')]),
+  );
+  const restored = tableFromIPC(tableToIPC(t, 'file'));
+  const b = fromArrow(restored);
+  assert.deepEqual(b.rows[1], { id: 2n, value: null });
+  assert.deepEqual(fromArrow(restored.batches[0]), b);
+  assert.equal(validate(b, suite).results[0].result.unexpected_count, 2);
+});
+test('Parquet and empty file schemas, JSON, CSV and suites', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gx-files-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const parquet = join(dir, 'data.parquet');
+  const fields = [{ name: 'id', type: 'long' as const }];
+  for (const rows of [[{ id: 1n }, { id: 2n }], []]) {
+    await writeFile(parquet, writeParquet(fields, rows));
+    const data = await readData(parquet);
+    assert.deepEqual(data, { rows, columns: ['id'] });
+    assert.equal(validate(data, suite).success, true);
+  }
+  for (const [file, input] of [
+    ['data.csv', 'id\n1'],
+    ['data.json', '[{"id":1}]'],
+    ['data.ndjson', '{"id":1}'],
+  ]) {
+    await writeFile(join(dir, file), input);
+    assert.deepEqual((await readData(join(dir, file), { inferTypes: true })).rows, [{ id: 1 }]);
+  }
+  await writeFile(join(dir, 'suite.json'), JSON.stringify(suite));
+  assert.equal((await readSuite(join(dir, 'suite.json'))).name, 'sales');
+  await assert.rejects(readData('data.unknown'), /Choose/);
+});
+test('CLI reports validation outcomes and usage failures separately', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gx-cli-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'suite.json');
+  await writeFile(path, JSON.stringify(suite));
+  const command = (args: string[], input: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        '--no-warnings',
+        fileURLToPath(new URL('../src/cli.ts', import.meta.url)),
+        'validate',
+        path,
+        '-',
+        ...args,
+      ],
+      { encoding: 'utf8', input },
+    );
+  const pass = command(['--html'], '[{"id":1}]');
+  assert.equal(pass.status, 0, pass.stderr);
+  assert.match(pass.stdout, /<!doctype html>/);
+  const fail = command(['--json', '--input', 'csv', '--limit', '1'], 'id\na\na');
+  assert.equal(fail.status, 1, fail.stderr);
+  assert.deepEqual(JSON.parse(fail.stdout).results[0].result.partial_unexpected_list, ['a']);
+  assert.equal(command([], '[{}]').status, 2);
+  assert.equal(command(['--bad'], '[]').status, 2);
+  assert.equal(command([], '{').status, 2);
+});
+
+test('64-bit JSON integers retain distinct identities in files and lines', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gx-ids-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'large.json');
+  const records = ['{"id":9007199254740992}', '{"id":9007199254740993}'];
+  await writeFile(path, '[' + records.join(',') + ']');
+  const data = await readData(path);
+  assert.deepEqual(data, parseJsonLines(records.join('\n')));
+  assert.deepEqual(data.rows, [{ id: 9007199254740992n }, { id: 9007199254740993n }]);
+  assert.ok(validate(data, suite).success);
+});
+
+test('CLI compares named tables and saved results, and validates option combinations', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gx-options-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        '--no-warnings',
+        fileURLToPath(new URL('../src/cli.ts', import.meta.url)),
+        ...args,
+      ],
+      { cwd: dir, encoding: 'utf8' },
+    );
+  assert.match(run('--help').stdout, /--parameters/);
+  assert.ok(run('list').stdout.includes('expect_table_row_count_to_equal'));
+  const suite = new ExpectationSuite('report')
+    .add('expect_table_row_count_to_equal_other_table', { other_table_name: 'archive' })
+    .add('expect_query_results_to_match_comparison', {
+      base_query: 'a',
+      comparison_query: 'b',
+      comparison_data_source_name: 'saved',
+    })
+    .add('expect_table_row_count_to_equal', { value: { $PARAMETER: 'size' } });
+  await writeFile(join(dir, 'suite.json'), JSON.stringify(suite));
+  await writeFile(join(dir, 'data.json'), '[{"id":1}]');
+  await writeFile(
+    join(dir, 'saved.json'),
+    JSON.stringify({ base: { a: [{ id: 1 }] }, comparisons: { saved: { b: [{ a: 1 }] } } }),
+  );
+  const args = [
+    'validate',
+    'suite.json',
+    'data.json',
+    '--queries',
+    'saved.json',
+    '--table',
+    'archive=data.json',
+    '--parameters',
+    '{"size":1}',
+  ];
+  const ok = run(...args);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /3\/3 passed/);
+  for (const flags of [
+    ['--table', 'dup'],
+    ['--json', '--html'],
+    ['--limit', '-2'],
+    ['--table', 'archive=data.json'],
+  ])
+    assert.equal(run(...args, ...flags).status, 2);
+});

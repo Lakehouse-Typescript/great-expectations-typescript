@@ -1,0 +1,296 @@
+{
+  "rows": [
+    {
+      "code": "A1"
+    },
+    {
+      "code": "A1"
+    },
+    {
+      "code": "B42"
+    },
+    {
+      "code": "AX"
+    },
+    {
+      "code": "Z3"
+    }
+  ],
+  "suite": {
+    "name": "inventory",
+    "id": null,
+    "expectations": [
+      {
+        "type": "expect_column_values_to_match_like_pattern",
+        "kwargs": {
+          "column": "code",
+          "like_pattern": "A%"
+        },
+        "meta": {},
+        "severity": "critical"
+      },
+      {
+        "type": "expect_column_values_to_not_match_like_pattern",
+        "kwargs": {
+          "column": "code",
+          "like_pattern": "%X"
+        },
+        "meta": {},
+        "severity": "critical"
+      },
+      {
+        "type": "expect_column_values_to_match_like_pattern_list",
+        "kwargs": {
+          "column": "code",
+          "like_pattern_list": [
+            "A%",
+            "B%"
+          ]
+        },
+        "meta": {},
+        "severity": "critical"
+      },
+      {
+        "type": "expect_column_values_to_not_match_like_pattern_list",
+        "kwargs": {
+          "column": "code",
+          "like_pattern_list": [
+            "A%",
+            "B%"
+          ]
+        },
+        "meta": {},
+        "severity": "critical"
+      },
+      {
+        "type": "expect_table_row_count_to_equal_other_table",
+        "kwargs": {
+          "other_table_name": "catalog"
+        },
+        "meta": {},
+        "severity": "critical"
+      },
+      {
+        "type": "expect_query_results_to_match_comparison",
+        "kwargs": {
+          "base_query": "SELECT code FROM inventory",
+          "comparison_data_source_name": "archive",
+          "comparison_query": "SELECT item FROM catalog",
+          "mostly": 0.5
+        },
+        "meta": {},
+        "severity": "critical"
+      }
+    ],
+    "meta": {
+      "great_expectations_version": "1.25.0"
+    },
+    "notes": null
+  },
+  "options": {
+    "tables": {
+      "catalog": [
+        {
+          "item": "A1"
+        },
+        {
+          "item": "B42"
+        },
+        {
+          "item": "AX"
+        },
+        {
+          "item": "C5"
+        }
+      ]
+    },
+    "queryResults": {
+      "base": {
+        "SELECT code FROM inventory": [
+          {
+            "code": "A1"
+          },
+          {
+            "code": "A1"
+          },
+          {
+            "code": "B42"
+          },
+          {
+            "code": "AX"
+          },
+          {
+            "code": "Z3"
+          }
+        ]
+      },
+      "comparisons": {
+        "archive": {
+          "SELECT item FROM catalog": [
+            {
+              "item": "A1"
+            },
+            {
+              "item": "B42"
+            },
+            {
+              "item": "AX"
+            },
+            {
+              "item": "C5"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "results": {
+    "expect_column_values_to_match_like_pattern": {
+      "success": false,
+      "result": {
+        "element_count": 5,
+        "unexpected_count": 2,
+        "unexpected_percent": 40.0,
+        "partial_unexpected_list": [
+          "B42",
+          "Z3"
+        ],
+        "missing_count": 0,
+        "missing_percent": 0.0,
+        "unexpected_percent_total": 40.0,
+        "unexpected_percent_nonmissing": 40.0,
+        "partial_unexpected_counts": [
+          {
+            "value": "B42",
+            "count": 1
+          },
+          {
+            "value": "Z3",
+            "count": 1
+          }
+        ],
+        "unexpected_list": [
+          "B42",
+          "Z3"
+        ]
+      }
+    },
+    "expect_column_values_to_not_match_like_pattern": {
+      "success": false,
+      "result": {
+        "element_count": 5,
+        "unexpected_count": 1,
+        "unexpected_percent": 20.0,
+        "partial_unexpected_list": [
+          "AX"
+        ],
+        "missing_count": 0,
+        "missing_percent": 0.0,
+        "unexpected_percent_total": 20.0,
+        "unexpected_percent_nonmissing": 20.0,
+        "partial_unexpected_counts": [
+          {
+            "value": "AX",
+            "count": 1
+          }
+        ],
+        "unexpected_list": [
+          "AX"
+        ]
+      }
+    },
+    "expect_column_values_to_match_like_pattern_list": {
+      "success": false,
+      "result": {
+        "element_count": 5,
+        "unexpected_count": 1,
+        "unexpected_percent": 20.0,
+        "partial_unexpected_list": [
+          "Z3"
+        ],
+        "missing_count": 0,
+        "missing_percent": 0.0,
+        "unexpected_percent_total": 20.0,
+        "unexpected_percent_nonmissing": 20.0,
+        "partial_unexpected_counts": [
+          {
+            "value": "Z3",
+            "count": 1
+          }
+        ],
+        "unexpected_list": [
+          "Z3"
+        ]
+      }
+    },
+    "expect_column_values_to_not_match_like_pattern_list": {
+      "success": false,
+      "result": {
+        "element_count": 5,
+        "unexpected_count": 4,
+        "unexpected_percent": 80.0,
+        "partial_unexpected_list": [
+          "A1",
+          "A1",
+          "B42",
+          "AX"
+        ],
+        "missing_count": 0,
+        "missing_percent": 0.0,
+        "unexpected_percent_total": 80.0,
+        "unexpected_percent_nonmissing": 80.0,
+        "partial_unexpected_counts": [
+          {
+            "value": "A1",
+            "count": 2
+          },
+          {
+            "value": "AX",
+            "count": 1
+          },
+          {
+            "value": "B42",
+            "count": 1
+          }
+        ],
+        "unexpected_list": [
+          "A1",
+          "A1",
+          "B42",
+          "AX"
+        ]
+      }
+    },
+    "expect_table_row_count_to_equal_other_table": {
+      "success": false,
+      "result": {
+        "observed_value": {
+          "self": 5,
+          "other": 4
+        }
+      }
+    },
+    "expect_query_results_to_match_comparison": {
+      "success": true,
+      "result": {
+        "unexpected_count": 2,
+        "unexpected_percent": 40.0,
+        "details": {
+          "missing_rows": [
+            {
+              "item": "C5"
+            }
+          ],
+          "unexpected_rows": [
+            {
+              "code": "A1"
+            },
+            {
+              "code": "Z3"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
