@@ -161,3 +161,23 @@ test('CLI compares named tables and saved results, and validates option combinat
   ])
     assert.equal(run(...args, ...flags).status, 2);
 });
+
+test('Arrow validates schema and row totals before publishing a materialized batch', () => {
+  const fields = ['__proto__', 'name', 'constructor'].map((name) => ({ name }));
+  const columns = [42n, '\uFEFFloaded', null].map((value) => ({ length: 1, get: () => value }));
+  const input = { schema: { fields }, numRows: 1, columns };
+  const table = { schema: input.schema, batches: [input, input], numRows: 2 };
+  const { rows } = fromArrow(table);
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0], rows[1]);
+  assert.equal(Object.getPrototypeOf(rows[0]), Object.prototype);
+  assert.deepEqual(Object.entries(rows[0]), [
+    ['__proto__', 42n],
+    ['name', '\uFEFFloaded'],
+    ['constructor', null],
+  ]);
+  assert.throws(() => fromArrow({ ...table, numRows: 3 }), /row count/);
+  assert.throws(() => fromArrow({ ...input, numRows: 0 }), /Inconsistent Arrow batch/);
+  const duplicates = { fields: [fields[0], fields[0]] };
+  assert.throws(() => fromArrow({ schema: duplicates, batches: [] }), /distinct/);
+});

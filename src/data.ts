@@ -50,9 +50,17 @@ interface ArrowBatch {
 }
 export function fromArrow(
   input:
-    ArrowBatch | { readonly schema: ArrowBatch['schema']; readonly batches: readonly ArrowBatch[] },
+    | ArrowBatch
+    | {
+        readonly schema: ArrowBatch['schema'];
+        readonly batches: readonly ArrowBatch[];
+        readonly numRows?: number;
+      },
 ): Batch {
   const names = input.schema.fields.map((f) => f.name);
+  batch([], names);
+  // Start with own data properties, including columns named "__proto__".
+  const template = Object.fromEntries(names.map((name) => [name, null]));
   const rows: Row[] = [];
   for (const b of 'batches' in input ? input.batches : [input]) {
     if (
@@ -63,10 +71,15 @@ export function fromArrow(
       names.some((n, j) => b.schema.fields[j].name !== n || b.columns[j].length !== b.numRows)
     )
       throw new TypeError('Inconsistent Arrow batch');
-    for (let i = 0; i < b.numRows; i++)
-      rows.push(Object.fromEntries(names.map((n, j) => [n, b.columns[j].get(i)])));
+    for (let i = 0; i < b.numRows; i++) {
+      const row: Record<string, unknown> = { ...template };
+      for (let j = 0; j < names.length; j++) row[names[j]] = b.columns[j].get(i);
+      rows.push(row);
+    }
   }
-  return batch(rows, names);
+  if (input.numRows !== undefined && rows.length !== input.numRows)
+    throw new TypeError('Inconsistent Arrow row count');
+  return { rows, columns: names };
 }
 
 function predicate(c: Condition, columns: readonly string[]): (row: object) => boolean {

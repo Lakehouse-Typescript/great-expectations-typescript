@@ -174,3 +174,53 @@ test('duplicate compound IDs use identical structural keys across nested records
   assert.deepEqual(run.results[0].result.unexpected_index_list, [0, 1]);
   assert.ok(run.results[1].success);
 });
+
+test('compound duplicate reporting retains source order, filters, null policy and exact IDs', () => {
+  const ids = [
+    ['a', 9007199254740993n],
+    ['a', 9007199254740992n],
+    ['a', 4],
+    ['b', 9007199254740993n],
+    ['a', 4n],
+    ['a', null],
+    ['a', 9007199254740993n],
+    ['a', undefined],
+    ['a', '4'],
+    ['a', 4n],
+  ];
+  const rows = ids.map(([tenant, id], i) => ({ tenant, id, visible: i !== 9 }));
+  for (const ignore_row_if of [
+    'any_value_is_missing',
+    'all_values_are_missing',
+    'never',
+  ] as const) {
+    const suite = make().add('expect_compound_columns_to_be_unique', {
+      column_list: ['tenant', 'id'],
+      ignore_row_if,
+      row_condition: {
+        type: 'comparison',
+        column: { name: 'visible' },
+        operator: '==',
+        parameter: true,
+      },
+    });
+    const result = validate(rows, suite, {
+      catch_exceptions: false,
+      result_format: { result_format: 'COMPLETE', partial_unexpected_count: 2 },
+    }).results[0].result;
+    const indexes = ignore_row_if === 'any_value_is_missing' ? [0, 2, 4, 6] : [0, 2, 4, 5, 6, 7];
+    assert.deepEqual(result.unexpected_index_list, indexes);
+    assert.deepEqual(result.partial_unexpected_index_list, [0, 2]);
+    assert.equal(result.unexpected_count, indexes.length);
+  }
+});
+
+test('single and three-part compound identities retain the first and all subsequent copies', () => {
+  const rows = [1, 2, 1n, '1', 1].map((id, i) => ({ id, k: i < 4 ? 2n : 3n, x: [1, 'A'] }));
+  const suite = make()
+    .add('expect_compound_columns_to_be_unique', { column_list: ['id'] })
+    .add('expect_multicolumn_values_to_be_unique', { column_list: ['x', 'id', 'k'] });
+  const { results } = validate(rows, suite, { catch_exceptions: false, result_format: 'COMPLETE' });
+  assert.deepEqual(results[0].result.unexpected_index_list, [0, 2, 4]);
+  assert.deepEqual(results[1].result.unexpected_index_list, [0, 2]);
+});

@@ -1,9 +1,9 @@
 import type { Domain } from './data.ts';
 import type { Column } from './column.ts';
-import { compare, key, missing } from './values.ts';
+import { compare, key, missing, type ValueKey } from './values.ts';
 import { between, numbers, quantile, sum } from './numbers.ts';
 import { flexibleDate, jsonTest, dateTest, patternTest, typeTest } from './patterns.ts';
-import { Failures, frequencies, mapResult, type Format, type Outcome } from './results.ts';
+import { Failures, mapResult, type Format, type Outcome } from './results.ts';
 import type { Rule } from './suite.ts';
 
 type Test = (v: unknown) => boolean;
@@ -98,13 +98,48 @@ function columnTest(rule: Rule, data: Column): Test {
   }
 }
 
-function tupleTest(rule: Rule, tuples: Iterable<unknown[]>): (tuple: unknown[]) => boolean {
+// Mark the original and every repeated position together, so the report stays in input order.
+function duplicatePositions(columns: readonly (readonly unknown[])[]) {
+  const [first, second] = columns;
+  const duplicate = new Uint8Array(first.length);
+  const seen = new Map<ValueKey, number>();
+  const pairs = new Map<ValueKey, Map<ValueKey, number>>();
+  const tuple = Array<unknown>(columns.length);
+  for (let i = 0; i < first.length; i++) {
+    let index = seen;
+    let id: ValueKey;
+    if (columns.length === 2) {
+      // A tenant and record ID can use their native keys even for 64-bit integers.
+      const prefix = key(first[i]);
+      const bucket = pairs.get(prefix);
+      if (bucket) index = bucket;
+      else {
+        index = new Map();
+        pairs.set(prefix, index);
+      }
+      id = key(second[i]);
+    } else if (columns.length === 1) id = key(first[i]);
+    else {
+      for (let j = 0; j < columns.length; j++) tuple[j] = columns[j][i];
+      id = key(tuple);
+    }
+    const previous = index.get(id);
+    if (previous === undefined) index.set(id, i);
+    else duplicate[previous] = duplicate[i] = 1;
+  }
+  return duplicate;
+}
+
+function tupleTest(
+  rule: Rule,
+  columns: readonly (readonly unknown[])[],
+): (tuple: unknown[], index: number) => boolean {
   const { type, kwargs: k } = rule;
   switch (type) {
     case 'expect_multicolumn_values_to_be_unique':
     case 'expect_compound_columns_to_be_unique': {
-      const counts = frequencies(tuples);
-      return (vs) => counts.get(key(vs))?.count === 1;
+      const duplicate = duplicatePositions(columns);
+      return (_, i) => !duplicate[i];
     }
     case 'expect_multicolumn_values_to_be_equal':
     case 'expect_column_pair_values_to_be_equal':
@@ -135,10 +170,7 @@ export function mapCheck(domain: Domain, rule: Rule, format: Format): Outcome {
   const names = pair ? [k.column_A, k.column_B] : k.column_list;
   const columns = names.map((c) => domain.column(c).values);
   const tupleAt = (i: number) => columns.map((values) => values[i]);
-  function* tuples() {
-    for (let i = 0; i < domain.size; i++) yield tupleAt(i);
-  }
-  const test = tupleTest(rule, tuples());
+  const test = tupleTest(rule, columns);
   const ignore = ('ignore_row_if' in k ? k.ignore_row_if : undefined) ?? 'all_values_are_missing';
   // Reuse one tuple while scanning. Only sampled failures need a materialized copy.
   const vs = columns.map((): unknown => null);
@@ -150,7 +182,7 @@ export function mapCheck(domain: Domain, rule: Rule, format: Format): Outcome {
       if (vs.some(missing)) continue;
     }
     considered++;
-    if (!test(vs)) failures.add(i);
+    if (!test(vs, i)) failures.add(i);
   }
   return mapResult(domain, format, {
     mostly: ('mostly' in k ? k.mostly : undefined) ?? 1,
