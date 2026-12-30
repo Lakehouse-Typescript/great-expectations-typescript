@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { parseDataJson, readData, readSuite, type InputFormat } from './node.ts';
@@ -11,8 +12,9 @@ import {
   type ResultFormat,
 } from './index.ts';
 
-const usage = `gx-ts validate SUITE.json DATA [options]
-gx-ts list
+const usage = `Usage:
+  gx-ts validate SUITE.json DATA [options]
+  gx-ts list
 
 DATA accepts .json, .jsonl, .ndjson, .csv, .parquet or - for stdin.
   --input FORMAT        json, jsonl, csv or parquet
@@ -27,11 +29,20 @@ DATA accepts .json, .jsonl, .ndjson, .csv, .parquet or - for stdin.
   --failures-only       Show failed checks and overall statistics
   --json                Print JSON
   --html                Print a standalone HTML report
-  --help                Show this help
+  -h, --help            Show this help
+  --version             Print the package version
+
+Example:
+  gx-ts validate examples/orders.suite.json examples/orders.json --json
 
 Exit codes: 0 passed, 1 expectation failed, 2 input or execution error.`;
 
 async function main() {
+  if (process.argv.length === 3 && process.argv[2] === '--version') {
+    const { version } = createRequire(import.meta.url)('../package.json') as { version: string };
+    console.log(version);
+    return 0;
+  }
   const { positionals, values: v } = parseArgs({
     allowPositionals: true,
     options: {
@@ -103,5 +114,8 @@ main()
   })
   .catch((error) => {
     console.error(error instanceof Error ? error.message : String(error));
+    if (error instanceof Error && 'code' in error && error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
+      console.error('Run gx-ts --help for usage.');
+    }
     process.exitCode = 2;
   });

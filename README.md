@@ -2,7 +2,7 @@
 
 Validate an incoming batch of orders, identify the rows that failed, and rerun the same checks on the next delivery. Write a suite in TypeScript or load Great Expectations (GX) suite JSON. Run it locally with Node.js, in a browser bundle, or from the command line.
 
-Node.js 22.15+ · ESM · [Guide](docs/guide.md) · [Expectations](docs/catalog.md) · [Compatibility](docs/compatibility.md) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.15+ · ESM · [Quick start](#try-the-example) · [CLI](#run-a-suite-from-the-terminal) · [Guide](docs/guide.md) · [Expectations](docs/catalog.md) · [Compatibility](docs/compatibility.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 ## Try the example
 
@@ -42,12 +42,16 @@ Both copies of A101 appear in the result. Positions start at zero and refer to t
 
 ## Run a suite from the terminal
 
+Run the orders suite from the repository root. Add `--failures-only` for a shorter report or `--json` to read the result in a script.
+
 ```sh
 npm run build
 node dist/cli.js validate examples/orders.suite.json examples/orders.json
 node dist/cli.js validate examples/orders.suite.json examples/orders.json --html > orders.html
 node dist/cli.js list
 ```
+
+Use `node dist/cli.js --help` for all report options or `node dist/cli.js --version` to check the build.
 
 Use `npm pack` to create a local archive. Install it in another project with `npm install /path/to/great-expectations-typescript-0.1.0.tgz`. The installed command is `gx-ts`.
 
