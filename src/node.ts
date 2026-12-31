@@ -76,5 +76,5 @@ export async function readData(path: string, options: FileOptions = {}): Promise
   return batch(parseDataJson(text));
 }
 export async function readSuite(path: string) {
-  return parseSuite(JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')));
+  return parseSuite(parseDataJson((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')));
 }

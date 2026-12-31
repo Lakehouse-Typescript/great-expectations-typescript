@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { compare, key } from './values.ts';
 
 const name = z.string().trim().min(1);
 const field = z.string().min(1);
@@ -7,8 +8,9 @@ const names = z
   .refine((xs) => new Set(xs).size === xs.length, 'Expected distinct column names');
 const count = z.number().int().nonnegative();
 const fraction = z.number().min(0).max(1);
-const scalar = z.union([z.number(), z.string(), z.boolean(), z.null()]);
-const ordered = z.union([z.number(), z.string()]);
+const numericBound = z.union([z.number(), z.bigint()]);
+const ordered = z.union([numericBound, z.string()]);
+const scalar = z.union([ordered, z.boolean(), z.null()]);
 const comparison = z.enum(['==', '!=', '<', '<=', '>', '>=']);
 const reference = z.strictObject({ name: field });
 type Reference = z.infer<typeof reference>;
@@ -77,7 +79,7 @@ const likePattern = {
 };
 const strings = z.array(z.string()).min(1);
 const values = { value_set: z.array(scalar) };
-const numeric = { ...column, ...bounds(z.number()) };
+const numeric = { ...column, ...bounds(numericBound) };
 const match = { match_on: z.enum(['any', 'all']).optional() };
 const quantiles = z
   .strictObject({
@@ -97,7 +99,9 @@ const partition = z
     z
       .strictObject({ values: z.array(scalar).min(1), weights })
       .refine(
-        (p) => p.values.length === p.weights.length && new Set(p.values).size === p.values.length,
+        (p) =>
+          p.values.length === p.weights.length &&
+          new Set(p.values.map(key)).size === p.values.length,
         'Expected one weight per distinct value',
       ),
     z
@@ -286,8 +290,9 @@ export function read<T>(schema: z.ZodType<T>, input: unknown, path: string): T {
 function checkBounds(args: Record<string, unknown>, path: string) {
   const { min_value: a, max_value: b } = args;
   if (a == null && b == null) throw new ConfigurationError(path + ' needs min_value or max_value');
-  if (a != null && b != null && (typeof a !== typeof b || a > b))
+  if (a != null && b != null && !(compare(a, b) <= 0)) {
     throw new ConfigurationError(path + ' expected comparable min_value <= max_value');
+  }
 }
 function check(
   type: string,

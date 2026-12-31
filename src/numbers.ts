@@ -1,7 +1,7 @@
 import { compare } from './values.ts';
 interface Bounds {
-  min_value?: number | string | null;
-  max_value?: number | string | null;
+  min_value?: number | bigint | string | null;
+  max_value?: number | bigint | string | null;
   strict_min?: boolean;
   strict_max?: boolean;
 }

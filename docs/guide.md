@@ -15,12 +15,18 @@ const suite = await readSuite('examples/orders.suite.json');
 console.log(renderText(validate(orders, suite)));
 ```
 
-- JSON uses an array of records. JSON Lines uses one object per line. Whole integer tokens outside JavaScript's safe integer range load as `bigint`. Use quoted strings for large identifiers in portable suite JSON.
+- JSON uses an array of records. JSON Lines uses one object per line. Whole integer tokens outside JavaScript's safe integer range load as `bigint` in data files, suite files and CLI `--parameters`.
 - CSV uses the first row for column names, keeps text by default and reads empty cells as null. Set `inferTypes: true` to parse lowercase booleans and numeric values. Identifiers with leading zeroes and large integers stay as text.
 - Install `parquet-typescript` alongside the package for Parquet files. Arrow tables and batches from `arrow-typescript` work through `fromArrow`. Both paths preserve the file's column order and native 64-bit integers.
 - For standard input, use `gx-ts validate suite.json - --input jsonl`. Other choices are `json`, `csv` and `parquet`.
 
 `fromArrow` checks each batch against the table's column names and declared row count. Pass the complete table to check compound keys across batch boundaries. For example, a suite with `expect_compound_columns_to_be_unique` on `['tenant', 'event_id']` treats the same ID in two tenants as two keys. A repeated key in one tenant reports every matching row in source order.
+
+## Match large integer IDs
+
+For numeric IDs, use an unquoted integer such as `9007199254740993` in a suite file or `--parameters`. Use `9007199254740993n` in TypeScript. Filters, value sets and range bounds keep the exact integer. A quoted ID such as `"9007199254740993"` matches text, so quote IDs on both sides when exchanging files with tools that round large numbers.
+
+Load suite files with `readSuite`. Calling `JSON.parse` first can round the ID before `parseSuite` sees it. The report helper `toJson` emits big integers as strings. To write a suite with numeric IDs in Node.js, use `JSON.stringify(suite, (_, v) => typeof v === 'bigint' ? JSON.rawJSON(String(v)) : v)`.
 
 ## Reuse a threshold
 

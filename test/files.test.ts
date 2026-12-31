@@ -109,6 +109,59 @@ test('64-bit JSON integers retain distinct identities in files and lines', async
   assert.ok(validate(data, suite).success);
 });
 
+test('suite files and CLI parameters keep the same exact IDs as JSON data', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gx-id-suite-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'suite.json');
+  await writeFile(
+    path,
+    `\uFEFF{
+    "name": "orders",
+    "suite_parameters": { "floor": 9007199254740992 },
+    "expectations": [
+      { "type": "expect_column_values_to_not_be_null", "kwargs": {
+        "column": "amount", "row_condition": {
+          "type": "comparison", "column": { "name": "id" },
+          "operator": "==", "parameter": 9007199254740993
+        }
+      }},
+      { "type": "expect_column_values_to_be_between", "kwargs": {
+        "column": "id", "min_value": { "$PARAMETER": "floor" }
+      }}
+    ]
+  }`,
+  );
+  const input = '{"id":9007199254740992,"amount":42}\n{"id":9007199254740993,"amount":null}';
+  const config = await readSuite(path);
+  assert.equal(config.suite_parameters?.floor, 9007199254740992n);
+  const run = validate(parseJsonLines(input), config, { catch_exceptions: false });
+  assert.equal(run.results[0].result.element_count, 1);
+  assert.deepEqual(run.results[0].result.partial_unexpected_index_list, [1]);
+  assert.ok(run.results[1].success);
+
+  const cli = spawnSync(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      fileURLToPath(new URL('../src/cli.ts', import.meta.url)),
+      'validate',
+      path,
+      '-',
+      '--input',
+      'jsonl',
+      '--json',
+      '--parameters',
+      '{"floor":9007199254740993}',
+    ],
+    { input, encoding: 'utf8' },
+  );
+  assert.equal(cli.status, 1, cli.stderr);
+  const { results } = JSON.parse(cli.stdout);
+  assert.deepEqual(results[0].result.partial_unexpected_index_list, [1]);
+  assert.deepEqual(results[1].result.partial_unexpected_index_list, [0]);
+  assert.deepEqual(results[1].result.partial_unexpected_list, ['9007199254740992']);
+});
+
 test('CLI compares named tables and saved results, and validates option combinations', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'gx-options-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

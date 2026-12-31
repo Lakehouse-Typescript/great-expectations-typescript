@@ -74,7 +74,7 @@ async function main() {
   if (v.json && v.html) throw new Error('Choose one report format');
   if (v.limit !== undefined && !/^\d+$/.test(v.limit))
     throw new Error('Expected a nonnegative sample size');
-  const parameters = JSON.parse(v.parameters ?? '{}');
+  const parameters = parseDataJson(v.parameters ?? '{}');
   if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters))
     throw new Error('Expected a JSON object for --parameters');
   const suite = await readSuite(suitePath);

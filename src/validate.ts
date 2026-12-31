@@ -1,5 +1,6 @@
 import type { QueryResults } from './comparison.ts';
 import { batch, Domain, type Data } from './data.ts';
+import { key, type ValueKey } from './values.ts';
 import { aggregate } from './aggregate.ts';
 import { mapCheck } from './map.ts';
 import {
@@ -43,12 +44,13 @@ function inputs(rule: Rule) {
 // Track last use across interleaved checks. A validation over many columns
 // should only retain projections and indexes that later checks still need.
 function plan(expectations: readonly Expectation[], parameters: Record<string, unknown>) {
-  const domains = new Map<string, DomainPlan>();
+  const domains = new Map<ValueKey, DomainPlan>();
   return expectations.map((expectation, i) => {
     try {
       const rule = resolve(expectation, parameters, i);
       const condition = 'row_condition' in rule.kwargs ? rule.kwargs.row_condition : undefined;
-      const id = JSON.stringify(condition ?? null);
+      // Use the same typed keys as row comparisons, including bigint and text IDs.
+      const id = key(condition);
       let domain = domains.get(id);
       if (!domain) {
         domain = { last: i, columns: new Map() };

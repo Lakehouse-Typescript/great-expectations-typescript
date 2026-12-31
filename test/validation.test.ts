@@ -45,6 +45,61 @@ test('legacy and modern suites, named parameters and metadata round trip', () =>
   );
   assert.deepEqual(JSON.parse(JSON.stringify(unique)), parseSuite(unique));
 });
+
+test('filters distinguish adjacent bigint IDs and their text forms in one run', () => {
+  const id = 9223372036854775807n;
+  const data = [id - 1n, id, String(id), 1].map((id) => ({ id, amount: null }));
+  const suite = make();
+  for (const parameter of [id, String(id), id - 1n, id]) {
+    suite.add('expect_column_values_to_not_be_null', {
+      column: 'amount',
+      row_condition: { type: 'comparison', column: { name: 'id' }, operator: '==', parameter },
+    });
+  }
+  suite.add('expect_column_values_to_not_be_null', {
+    column: 'amount',
+    row_condition: {
+      type: 'comparison',
+      column: { name: 'id' },
+      operator: 'IN',
+      parameter: [1n, id],
+    },
+  });
+  const run = validate(data, suite, { result_format: 'COMPLETE', catch_exceptions: false });
+  assert.deepEqual(
+    run.results.map((r) => r.result.unexpected_index_list),
+    [[1], [2], [0], [1], [1, 3]],
+  );
+});
+
+test('bigint sets and mixed numeric bounds compare without rounding', () => {
+  const min = -9223372036854775808n;
+  const data = [{ id: min }, { id: min + 1n }, { id: 1 }];
+  const suite = make()
+    .add('expect_column_values_to_be_in_set', { column: 'id', value_set: [min, 1n] })
+    .add('expect_column_values_to_be_between', {
+      column: 'id',
+      min_value: min,
+      strict_min: true,
+      max_value: 1,
+    })
+    .add('expect_column_min_to_be_between', { column: 'id', min_value: min, max_value: min });
+  const { results } = validate(data, suite, { catch_exceptions: false });
+  assert.deepEqual(results[0].result.partial_unexpected_index_list, [1]);
+  assert.deepEqual(results[1].result.partial_unexpected_index_list, [0]);
+  assert.equal(results[2].result.observed_value, min);
+  assert.ok(results[2].success);
+  assert.throws(
+    () =>
+      make().add('expect_column_values_to_be_between', {
+        column: 'id',
+        min_value: 0,
+        max_value: min,
+      }),
+    ConfigurationError,
+  );
+});
+
 test('configuration errors identify the expectation and field', () => {
   const bad = (kwargs: unknown) =>
     parseSuite({
@@ -382,6 +437,15 @@ test('distribution checks align categories, reserve new mass and handle infinite
         threshold: 0,
       }),
     /sum to one/,
+  );
+  assert.throws(
+    () =>
+      make().add('expect_column_kl_divergence_to_be_less_than', {
+        column: 'x',
+        partition_object: { values: [1, 1n], weights: [0.5, 0.5] },
+        threshold: 0,
+      }),
+    /distinct value/,
   );
 });
 test('histograms include the final edge, use both tails and apply internal holdout', () => {
