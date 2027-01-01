@@ -391,3 +391,5 @@ export class ExpectationSuite implements Suite {
     return parseSuite({ name: this.name, expectations: this.expectations });
   }
 }
+
+export type { Operator as ComparisonOperator };

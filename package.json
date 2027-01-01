@@ -2,6 +2,14 @@
   "name": "great-expectations-typescript",
   "version": "0.1.0",
   "description": "Run Great Expectations data quality suites on local data in TypeScript and JavaScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/great-expectations-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/great-expectations-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/great-expectations-typescript/issues"
+  },
   "keywords": [
     "great-expectations",
     "data-quality",

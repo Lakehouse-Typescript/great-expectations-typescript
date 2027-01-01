@@ -43,7 +43,7 @@ export function fromColumns(columns: Record<string, ArrayLike<unknown>>): Batch 
   );
 }
 
-interface ArrowBatch {
+export interface ArrowBatch {
   readonly numRows: number;
   readonly schema: { readonly fields: readonly { readonly name: string }[] };
   readonly columns: readonly { readonly length: number; get(index: number): unknown }[];
