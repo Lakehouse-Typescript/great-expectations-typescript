@@ -1,6 +1,6 @@
 # Great Expectations TypeScript
 
-Validate an incoming batch of orders, identify the rows that failed, and rerun the same checks on the next delivery. Write a suite in TypeScript or load Great Expectations (GX) suite JSON. Run it locally with Node.js, in a browser bundle, or from the command line.
+Validate an incoming batch of orders, identify the rows that need attention, and rerun the same checks on the next delivery. Write a suite in TypeScript or load Great Expectations (GX) suite JSON. Run it locally with Node.js, in a browser bundle, or from the command line.
 
 Node.js 22.15+ · ESM · [Quick start](#try-the-example) · [Install from source](#install-from-source) · [CLI](#run-a-suite-from-the-terminal) · [Guide](docs/guide.md) · [Expectations](docs/catalog.md) · [Compatibility](docs/compatibility.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 

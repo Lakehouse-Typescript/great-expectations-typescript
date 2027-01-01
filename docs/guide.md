@@ -87,7 +87,7 @@ Use `include_unexpected_rows` for up to 200 full rows within the sample limit. S
 | 1 | At least one check failed |
 | 2 | Usage, input, configuration or execution error |
 
-Suite parsing throws `ConfigurationError` for unsupported names, invalid arguments and conflicting bounds. Execution errors become critical failures with an `exception_info` message. Set `catch_exceptions: false` to throw immediately. The suite succeeds when every check passes. Severity is available separately as `meta.maximum_severity_failure`. Filtering results preserves overall statistics.
+Suite parsing throws `ConfigurationError` for names outside the supported set, invalid arguments and conflicting bounds. Execution errors become critical failures with an `exception_info` message. Set `catch_exceptions: false` to throw immediately. The suite succeeds when every check passes. Severity is available separately as `meta.maximum_severity_failure`. Filtering results preserves overall statistics.
 
 ## Compare deliveries
 
