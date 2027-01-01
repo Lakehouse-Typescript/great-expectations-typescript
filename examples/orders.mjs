@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { fileURLToPath } from 'node:url';
 import { renderText, runCheckpoint } from 'great-expectations-typescript';
 import { readSuite, readData } from 'great-expectations-typescript/node';

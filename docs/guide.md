@@ -1,5 +1,9 @@
 # Running a validation
 
+[Project overview](../README.md) · [Quick start](../README.md#try-the-example) · [CLI](../README.md#run-a-suite-from-the-terminal)
+
+[Read the data](#read-the-data) · [Match large integer IDs](#match-large-integer-ids) · [Reuse a threshold](#reuse-a-threshold) · [Choose a report](#choose-a-report) · [Compare deliveries](#compare-deliveries) · [Run a checkpoint](#run-a-checkpoint)
+
 ## Read the data
 
 The core API accepts arrays of records. It takes column names from the union of own enumerable keys in first-seen order. Use `batch([], ['id', 'total'])` to retain an empty table's schema. An explicit schema also checks for undeclared columns. `fromColumns({ id: [1, 2], total: [29, 15] })` aligns arrays by position.

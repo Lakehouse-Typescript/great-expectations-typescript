@@ -30,7 +30,7 @@ DATA accepts .json, .jsonl, .ndjson, .csv, .parquet or - for stdin.
   --json                Print JSON
   --html                Print a standalone HTML report
   -h, --help            Show this help
-  --version             Print the package version
+  --version             Print the installed version
 
 Example:
   gx-ts validate examples/orders.suite.json examples/orders.json --json

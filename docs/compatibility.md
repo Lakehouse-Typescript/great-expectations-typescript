@@ -1,5 +1,9 @@
 # Great Expectations Core compatibility
 
+[Project overview](../README.md) · [Quick start](../README.md#try-the-example) · [CLI](../README.md#run-a-suite-from-the-terminal) · [Guide](guide.md)
+
+[Reference comparisons](#reference-comparisons) · [Suite interchange](#suite-interchange) · [Evaluation details](#evaluation-details) · [Repeated checks and numeric precision](#repeated-checks-and-numeric-precision) · [Verify a checkout](#verify-a-checkout)
+
 The local engine follows [GX Core 1.25.0](https://pypi.org/project/great-expectations/1.25.0/). The [catalog](catalog.md) lists each expectation with a working argument object. Use `expectationTypes` in JavaScript or `gx-ts list` in the terminal.
 
 ## Reference comparisons
