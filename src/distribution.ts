@@ -23,7 +23,11 @@ function sumFiniteTerms(observed: number[], expected: number[], scale: number) {
   for (const [i, p] of observed.entries()) {
     if (p === 0) continue;
     if (!expected[i]) return Infinity;
-    total += p * Math.log((p * scale) / expected[i]);
+    // A positive subnormal weight can overflow the ratio but has a finite log.
+    const ratio = (p * scale) / expected[i];
+    const logRatio =
+      Number.isFinite(ratio) ? Math.log(ratio) : Math.log(p * scale) - Math.log(expected[i]);
+    total += p * logRatio;
   }
   return Math.max(0, total);
 }

@@ -74,3 +74,16 @@ test('interpolation preserves constant subnormal measurements and spans opposite
     assert.deepEqual(quantiles.result.observed_value, { quantiles: [0.5], values: [expected] });
   }
 });
+
+test('KL divergence distinguishes a tiny positive probability from zero', () => {
+  for (const weight of [Number.MIN_VALUE, 0]) {
+    const suite = new ExpectationSuite('rare').add('expect_column_kl_divergence_to_be_less_than', {
+      column: 'x',
+      partition_object: { values: ['a', 'b'], weights: [weight, 1] },
+      threshold: 745,
+    });
+    const [outcome] = validate([{ x: 'a' }], suite).results;
+    assert.equal(outcome.success, weight > 0);
+    assert.equal(outcome.result.observed_value, weight ? -Math.log(weight) : null);
+  }
+});

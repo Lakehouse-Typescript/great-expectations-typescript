@@ -81,8 +81,10 @@ export function aggregate(
       return observed(!mismatched.length, columns, mismatched.length ? { mismatched } : undefined);
     }
     case 'expect_table_columns_to_match_set': {
-      const missing = k.column_set.filter((c) => !columns.includes(c)).sort();
-      const unexpected = columns.filter((c) => !k.column_set.includes(c)).sort();
+      const actual = new Set(columns);
+      const expected = new Set(k.column_set);
+      const missing = k.column_set.filter((c) => !actual.has(c)).sort();
+      const unexpected = columns.filter((c) => !expected.has(c)).sort();
       const success = !missing.length && (!unexpected.length || k.exact_match === false);
       const mismatched = {
         ...(unexpected.length && { unexpected }),
