@@ -10,6 +10,11 @@ export interface Batch {
 export type Data = Batch | readonly object[];
 
 export function batch(rows: readonly object[], columns?: readonly string[]): Batch {
+  return checkedBatch(rows, columns);
+}
+
+// File readers validate parsed values in the same pass that discovers the columns.
+export function checkedBatch(rows: unknown, columns?: readonly string[]): Batch {
   if (!Array.isArray(rows)) throw new TypeError('Expected an array of records');
   const fields = new Set<string>(columns);
   if (

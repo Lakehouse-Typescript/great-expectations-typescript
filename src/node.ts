@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { parse } from 'csv-parse/sync';
-import { batch, type Batch } from './data.ts';
+import { batch, checkedBatch, type Batch } from './data.ts';
 import { parseSuite } from './suite.ts';
 
 export type InputFormat = 'json' | 'jsonl' | 'csv' | 'parquet';
@@ -30,8 +30,18 @@ export function parseCsv(text: string, options: Pick<FileOptions, 'inferTypes'> 
     columns,
   );
 }
+/** JSON data with exact integers for values outside the safe number range. */
+export type DataJson =
+  | null
+  | boolean
+  | number
+  | bigint
+  | string
+  | DataJson[]
+  | { [key: string]: DataJson };
+
 // Recover integer tokens before two neighboring 64-bit IDs round to the same number.
-export function parseDataJson(text: string) {
+export function parseDataJson(text: string): DataJson {
   return JSON.parse(text, (_key: string, value: unknown, context?: { source?: string }) => {
     if (typeof value !== 'number' || Number.isSafeInteger(value)) return value;
     const source = context?.source;
@@ -41,7 +51,7 @@ export function parseDataJson(text: string) {
   });
 }
 export function parseJsonLines(text: string): Batch {
-  const rows: object[] = [];
+  const rows: DataJson[] = [];
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     try {
@@ -50,7 +60,7 @@ export function parseJsonLines(text: string): Batch {
       throw new Error('Invalid JSON on line ' + (index + 1));
     }
   }
-  return batch(rows);
+  return checkedBatch(rows);
 }
 async function stdin() {
   const chunks: Buffer[] = [];
@@ -73,7 +83,7 @@ export async function readData(path: string, options: FileOptions = {}): Promise
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (format === 'csv') return parseCsv(text, options);
   if (format === 'jsonl') return parseJsonLines(text);
-  return batch(parseDataJson(text));
+  return checkedBatch(parseDataJson(text));
 }
 export async function readSuite(path: string) {
   return parseSuite(parseDataJson((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')));

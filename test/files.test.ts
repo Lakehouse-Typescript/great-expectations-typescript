@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { field, schema, tableFromArrays, tableToIPC, tableFromIPC } from 'arrow-typescript';
 import { writeParquet } from 'parquet-typescript';
 import { validate, fromArrow, ExpectationSuite } from '../src/index.ts';
-import { readData, readSuite, parseCsv, parseJsonLines } from '../src/node.ts';
+import { readData, readSuite, parseCsv, parseDataJson, parseJsonLines } from '../src/node.ts';
 
 const suite = new ExpectationSuite('sales').add('expect_column_values_to_be_unique', {
   column: 'id',
@@ -27,6 +27,12 @@ test('CSV handles quotes, newlines, identifiers, BOMs and empty tables', () => {
   assert.throws(() => parseCsv('a,a\n1,2'), /distinct/);
   assert.throws(() => parseCsv('a,b\n1'));
   assert.throws(() => parseCsv(''));
+});
+test('JSON data preserves nested integer values and requires narrowing', () => {
+  const value = parseDataJson('{"ids":[9007199254740993,null,1]}');
+  // @ts-expect-error Narrow the JSON value before accessing object fields.
+  assert.equal(value.ids[0], 9007199254740993n);
+  assert.deepEqual(value, { ids: [9007199254740993n, null, 1] });
 });
 test('JSON Lines retains source line numbers in parse errors', () => {
   assert.deepEqual(parseJsonLines('{"a":1}\r\n\n{"b":2}\n').columns, ['a', 'b']);
@@ -206,6 +212,15 @@ test('CLI compares named tables and saved results, and validates option combinat
   const ok = run(...args);
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /3\/3 passed/);
+  await writeFile(join(dir, 'saved.json'), JSON.stringify({
+    base: { a: { rows: [{ id: 1 }], columns: ['id'] } },
+    comparisons: { saved: { b: [{ a: 1 }] } },
+  }));
+  assert.equal(run(...args).status, 0);
+  await writeFile(join(dir, 'invalid.json'), '{"base":{"a":[1]},"comparisons":{}}');
+  const malformed = run(...args.map((arg) => arg === 'saved.json' ? 'invalid.json' : arg));
+  assert.equal(malformed.status, 2);
+  assert.match(malformed.stderr, /record at row 0/);
   for (const flags of [
     ['--table', 'dup'],
     ['--json', '--html'],

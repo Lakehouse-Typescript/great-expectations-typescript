@@ -2,13 +2,15 @@
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { parseDataJson, readData, readSuite, type InputFormat } from './node.ts';
+import { checkedBatch } from './data.ts';
+import { parseDataJson, readData, readSuite, type DataJson, type InputFormat } from './node.ts';
 import {
   expectationTypes,
   validate,
   renderText,
   renderHtml,
   toJson,
+  type QueryResults,
   type ResultFormat,
 } from './index.ts';
 
@@ -36,6 +38,38 @@ Example:
   gx-ts validate examples/orders.suite.json examples/orders.json --json
 
 Exit codes: 0 passed, 1 expectation failed, 2 input or execution error.`;
+
+function savedResults(text: string): QueryResults {
+  function entries(value: DataJson) {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      throw new TypeError('Expected a query result map in --queries');
+    return Object.entries(value);
+  }
+  function tables(value: DataJson) {
+    return Object.fromEntries(
+      entries(value).map(([name, data]) => {
+        if (Array.isArray(data)) return [name, checkedBatch(data)] as const;
+        if (
+          !data ||
+          typeof data !== 'object' ||
+          !Array.isArray(data.columns) ||
+          !data.columns.every((column) => typeof column === 'string')
+        )
+          throw new TypeError('Expected rows or a batch for query ' + name);
+        return [name, checkedBatch(data.rows, data.columns)] as const;
+      }),
+    );
+  }
+  const input = parseDataJson(text);
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new TypeError('Expected a JSON object for --queries');
+  return {
+    base: tables(input.base),
+    comparisons: Object.fromEntries(
+      entries(input.comparisons).map(([key, data]) => [key, tables(data)] as const),
+    ),
+  };
+}
 
 async function main() {
   if (process.argv.length === 3 && process.argv[2] === '--version') {
@@ -91,7 +125,7 @@ async function main() {
       throw new Error('Use --table NAME=FILE with a distinct name');
     tables[key] = await readData(path, { inferTypes: v['infer-types'] });
   }
-  const queryResults = v.queries ? parseDataJson(await readFile(v.queries, 'utf8')) : undefined;
+  const queryResults = v.queries ? savedResults(await readFile(v.queries, 'utf8')) : undefined;
   const result = validate(data, suite, {
     tables,
     queryResults,
