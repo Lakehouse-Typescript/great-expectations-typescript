@@ -2,31 +2,15 @@ import { distribution } from './distribution.ts';
 import { compareQueries } from './comparison.ts';
 import type { ValidationOptions } from './validate.ts';
 import { batch, type Domain } from './data.ts';
-import { key, compare, order } from './values.ts';
+import { key, order } from './values.ts';
 import type { Rule } from './suite.ts';
 import { kind, typeTest } from './patterns.ts';
 import { between, interpolate, quantile } from './numbers.ts';
 import { frequencies, type Format, type Metrics, type Outcome } from './results.ts';
+import { observed, extreme } from './observations.ts';
 
-function observed(
-  success: boolean,
-  observed_value: unknown,
-  details?: Record<string, unknown>,
-): Outcome {
-  return { success, result: { observed_value, ...(details && { details }) } };
-}
 function measure(value: number | string | bigint | null, bounds: Parameters<typeof between>[1]) {
   return observed(between(value, bounds), value);
-}
-function extreme(values: readonly unknown[], direction: number) {
-  let best: unknown = null;
-  for (const v of values) {
-    if (typeof v !== 'number' && typeof v !== 'string' && typeof v !== 'bigint')
-      throw new Error('Expected numbers or strings');
-    if (best !== null && Number.isNaN(compare(v, best))) throw new Error('Incomparable values');
-    if (best === null || direction * compare(v, best) > 0) best = v;
-  }
-  return best as number | string | bigint | null;
 }
 export function aggregate(
   domain: Domain,

@@ -1,4 +1,4 @@
-# Great Expectations TypeScript
+# Great Expectations TypeScript - Run reusable data quality checks
 
 Validate an incoming batch of orders, identify the rows that need attention, and rerun the same checks on the next delivery. Write a suite in TypeScript or load Great Expectations (GX) suite JSON. Run it locally with Node.js, in a browser bundle, or from the command line.
 
